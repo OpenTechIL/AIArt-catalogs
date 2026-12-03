@@ -12,6 +12,8 @@ Remote: `github.com/OpenTechIL/AIArt-catalogs`. `README.md` is the index of all 
 
 - Each catalog lives in `pages/YY-MM-DD <Catalog Name>/` and holds its HTML pages and an `images/` folder.
 - Page files are named `catalog.<lang>[.lite].v<N>.html`, for example `catalog.he.v2.html`.
+- Each folder has a `screenshot.jpg` (1280×800 viewport) that the README shows. Retake it when the page's look changes. For WebGL pages (the cube), use Playwright with a fixed wait. Plain `chrome --headless --screenshot` never finishes on a page with a running animation loop.
+- GitHub Pages publishes `main` at `https://opentechil.github.io/AIArt-catalogs/`. The README links each page both to its live URL (spaces written as `%20`) and to its source file.
 
 ## Full vs. lite pages (Lighting Styles Catalog)
 
