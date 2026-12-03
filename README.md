@@ -19,6 +19,18 @@ The lighting styles every AI video creator should know: 34 core styles plus 12 m
 
 Example images: [`images/web-signed/`](<pages/26-12-03 Lighting Styles Catalog/images/web-signed/>)
 
+### 12 Tribes Cube (2026-12-04)
+
+**קוביית 12 השבטים - בית הכנסת העתיק (Hebrew, interactive 3D)**
+
+A hollow metal 3D cube that floats in the air, with the name of one of the 12 tribes on each of its 12 edges. It has a rotate button and can be turned a full 360 degrees. The background is an ancient synagogue with arches and an ark covered by a curtain marked with a Star of David. Built with Three.js; the page loads its libraries and fonts from a CDN, so it needs an internet connection.
+
+| Version | Link |
+|---|---|
+| Interactive | [12.html](<pages/26-12-04 Cube/12.html>) |
+
+The prompt, the change log and credits are in the example's own [README](<pages/26-12-04 Cube/README.md>).
+
 ## Viewing the pages
 
 GitHub shows `.html` files as source code. To see a page as intended, do one of these:

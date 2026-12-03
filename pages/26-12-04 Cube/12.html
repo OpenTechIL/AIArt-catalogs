@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>קוביית 12 השבטים - בית הכנסת העתיק</title>
+    <!-- טעינת Tailwind CSS לעיצוב ממשק המשתמש -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- טעינת גופנים עבריים איכותיים (Frank Ruhl Libre לכותרות ושמות השבטים, Heebo לממשק) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@700;900&family=Heebo:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <!-- טעינת Three.js ו-OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        /* הגדרות בסיס וגווני אבן */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #d8ccb8; /* גוון אבן ירושלמית חמה */
+            font-family: 'Heebo', sans-serif;
+            color: #3a2e23;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            cursor: grab;
+        }
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+        .font-biblical {
+            font-family: 'Frank Ruhl Libre', serif;
+        }
+        /* עיצוב לוחות ממשק בגוון אבן חצי-שקוף */
+        .stone-panel {
+            background: linear-gradient(145deg, rgba(244, 238, 226, 0.88), rgba(226, 214, 195, 0.86));
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(166, 142, 108, 0.45);
+            box-shadow: 0 10px 30px -5px rgba(58, 46, 35, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+        }
+        /* כפתורי אבן וברונזה */
+        .stone-btn {
+            background: linear-gradient(180deg, #efe7d8 0%, #dfd2bc 100%);
+            border: 1px solid #b59d79;
+            color: #3a2e23;
+            transition: all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1);
+            box-shadow: 0 2px 6px rgba(58, 46, 35, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+        }
+        .stone-btn:hover {
+            background: linear-gradient(180deg, #f7f1e6 0%, #e7dcc8 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(58, 46, 35, 0.22);
+        }
+        .stone-btn:active {
+            transform: translateY(1px);
+        }
+        .stone-btn-active {
+            background: linear-gradient(135deg, #9b6f31 0%, #734e1c 100%);
+            border-color: #d4af37;
+            color: #fffaf0;
+            box-shadow: 0 4px 14px rgba(155, 111, 49, 0.45), inset 0 1px 0 rgba(255, 236, 179, 0.4);
+        }
+        .stone-btn-active:hover {
+            background: linear-gradient(135deg, #ab7d3b 0%, #825922 100%);
+            color: #ffffff;
+        }
+        /* סליידר מותאם אישית בגוון אבן וזהב */
+        input[type="range"].stone-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(166, 142, 108, 0.35);
+            height: 6px;
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"].stone-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #b88940, #7d5721);
+            border: 2px solid #f7f1e6;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+        /* אנימציית טעינה */
+        @keyframes pulseGlow {
+            0%, 100% { opacity: 0.7; transform: scale(0.98); }
+            50% { opacity: 1; transform: scale(1.02); }
+        }
+        .animate-pulse-slow {
+            animation: pulseGlow 2.4s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- מסך טעינה קצר ליצירת הטקסטורות התלת-ממדיות -->
+    <div id="loader" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#dfd3be] transition-opacity duration-500">
+        <div class="w-16 h-16 mb-4 border-4 border-[#9b6f31] border-t-transparent rounded-full animate-spin"></div>
+        <h2 class="font-biblical text-2xl font-bold text-[#3a2e23] animate-pulse-slow">בונה את היכל בית הכנסת וקוביית השבטים...</h2>
+    </div>
+
+    <!-- קנבס תלת-ממד -->
+    <div id="canvas-container"></div>
+
+    <!-- ממשק משתמש עליון: כותרת ומידע על השבט הנבחר/מרחף -->
+    <header class="fixed top-3 left-3 right-3 sm:top-5 sm:left-6 sm:right-6 z-20 pointer-events-none flex flex-col sm:flex-row items-center justify-between gap-2">
+        <div class="stone-panel px-4 py-2.5 sm:px-6 sm:py-3 rounded-2xl pointer-events-auto text-center sm:text-right">
+            <h1 class="font-biblical text-xl sm:text-2xl md:text-3xl font-black text-[#2e2217] tracking-wide leading-tight">
+                קוביית י״ב שבטי ישראל
+            </h1>
+            <p class="text-xs sm:text-sm text-[#5c4a38] mt-0.5">
+                גרור לסיבוב חופשי 360° • גלגל להתקרבות • לחץ על מקצוע להדגשה
+            </p>
+        </div>
+
+        <!-- תצוגת השבט שעליו מצביעים או לוחצים -->
+        <div id="tribe-badge" class="stone-panel px-4 py-2 sm:px-5 sm:py-2.5 rounded-2xl pointer-events-auto flex items-center gap-3 transition-all duration-300">
+            <div class="w-3 h-3 rounded-full bg-[#b88940] shadow-inner"></div>
+            <div>
+                <div class="text-[11px] text-[#6e5943] leading-none">מקצוע נבחר:</div>
+                <div id="active-tribe-name" class="font-biblical text-lg sm:text-xl font-bold text-[#3a2e23] leading-tight">
+                    כל י״ב השבטים
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- חלונית רשימת 12 השבטים (ניתנת לפתיחה/סגירה) -->
+    <aside id="tribes-drawer" class="fixed top-28 right-3 sm:right-6 z-20 hidden md:flex flex-col stone-panel rounded-2xl p-3 w-44 pointer-events-auto">
+        <div class="text-xs font-bold text-[#5c4a38] pb-2 mb-2 border-b border-[#b59d79]/40 text-center">
+            י״ב המקצועות (לחץ למיקוד)
+        </div>
+        <div id="tribes-list" class="grid grid-cols-2 gap-1.5 text-center">
+            <!-- מתמלא דינאמית באמצעות JS -->
+        </div>
+    </aside>
+
+    <!-- סרגל שליטה תחתון: כפתור סיבוב דינאמי, מהירות, איפוס וצפייה פנימית -->
+    <footer class="fixed bottom-3 left-3 right-3 sm:bottom-6 sm:left-6 sm:right-6 z-20 pointer-events-none flex justify-center">
+        <div class="stone-panel px-3 py-2.5 sm:px-5 sm:py-3 rounded-2xl pointer-events-auto flex flex-wrap items-center justify-center gap-2 sm:gap-4 max-w-3xl w-full sm:w-auto">
+            
+            <!-- כפתור סיבוב דינאמי ראשי -->
+            <button id="btn-dynamic-rotate" class="stone-btn stone-btn-active px-4 py-2.5 sm:px-5 sm:py-2.5 rounded-xl font-bold text-sm sm:text-base flex items-center gap-2 cursor-pointer" title="הפעל או עצור סיבוב אוטומטי 360 מעלות">
+                <svg id="icon-rotate" class="w-5 h-5 transition-transform duration-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                <span id="label-dynamic-rotate">סיבוב דינאמי: פעיל</span>
+            </button>
+
+            <!-- בקרת מהירות סיבוב -->
+            <div class="flex items-center gap-2 bg-[#e8decb]/70 px-3 py-2 rounded-xl border border-[#b59d79]/40">
+                <span class="text-xs font-medium text-[#4a3b2c] whitespace-nowrap">מהירות:</span>
+                <input id="speed-slider" type="range" min="0.2" max="3.0" step="0.1" value="1.0" class="stone-slider w-20 sm:w-24">
+            </div>
+
+            <!-- כפתור הצצה לתוך חלל הקובייה -->
+            <button id="btn-inside-view" class="stone-btn px-3.5 py-2.5 rounded-xl font-medium text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer" title="התקרב פנימה לראות את הכיתוב הפנימי מקרוב">
+                <svg class="w-4 h-4 text-[#734e1c]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+                <span>מבט פנימי</span>
+            </button>
+
+            <!-- כפתור איפוס זווית מבט -->
+            <button id="btn-reset-view" class="stone-btn px-3.5 py-2.5 rounded-xl font-medium text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer" title="חזור למבט הראשי מול ארון הקודש">
+                <svg class="w-4 h-4 text-[#734e1c]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                </svg>
+                <span>מבט ראשי</span>
+            </button>
+
+        </div>
+    </footer>
+
+    <script>
+        /**
+         * יישומון תלת-ממד: קוביית 12 השבטים החלולה בבית הכנסת העתיק
+         * כולל:
+         * 1. קובייה מתכתית חלולה (12 מקצועות תלת-ממדיים נפרדים + חיבורי פינה מעוטרים).
+         * 2. טקסטורות תבליט מתכת מובלטות (Diffuse + Bump + Roughness) עם שמות 12 השבטים
+         *    מוצגים בכתב עברי בולט וקריא הן על הפאה החיצונית והן על הפאה הפנימית של כל מקצוע!
+         * 3. סיבוב דינאמי 360 מעלות מלא + שליטת עכבר/מגע חופשית.
+         * 4. רקע בית כנסת עתיק בנוי מאבני גזית בגווני אבן, קשתות אבן, עמודים וארון קודש
+         *    מכוסה פרוכת קטיפה מעוטרת במגן דוד מוזהב.
+         */
+
+        // רשימת 12 השבטים ומיפויים ל-12 המקצועות של הקובייה
+        const TWELVE_TRIBES = [
+            // 4 מקצועות עליונים
+            { id: 0, name: "ראובן", start: [-1,  1,  1], end: [ 1,  1,  1], group: "עליון" },
+            { id: 1, name: "שמעון", start: [ 1,  1,  1], end: [ 1,  1, -1], group: "עליון" },
+            { id: 2, name: "לוי",   start: [ 1,  1, -1], end: [-1,  1, -1], group: "עליון" },
+            { id: 3, name: "יהודה", start: [-1,  1, -1], end: [-1,  1,  1], group: "עליון" },
+            // 4 מקצועות תחתונים
+            { id: 4, name: "יששכר", start: [-1, -1,  1], end: [ 1, -1,  1], group: "תחתון" },
+            { id: 5, name: "זבולון",start: [ 1, -1,  1], end: [ 1, -1, -1], group: "תחתון" },
+            { id: 6, name: "דן",    start: [ 1, -1, -1], end: [-1, -1, -1], group: "תחתון" },
+            { id: 7, name: "נפתלי", start: [-1, -1, -1], end: [-1, -1,  1], group: "תחתון" },
+            // 4 מקצועות אנכיים (עמודי הקובייה)
+            { id: 8, name: "גד",    start: [-1, -1,  1], end: [-1,  1,  1], group: "אנכי" },
+            { id: 9, name: "אשר",   start: [ 1, -1,  1], end: [ 1,  1,  1], group: "אנכי" },
+            { id: 10,name: "יוסף",  start: [ 1, -1, -1], end: [ 1,  1, -1], group: "אנכי" },
+            { id: 11,name: "בנימין",start: [-1, -1, -1], end: [-1,  1, -1], group: "אנכי" }
+        ];
+
+        // משתני סצנה וניהול מצב
+        let scene, camera, renderer, controls;
+        let cubeGroup, floatGroup;
+        let edgeMeshes = [];
+        let dustParticles;
+        let arkLampLight, keyLight;
+
+        let isDynamicRotating = true;
+        let rotationSpeed = 1.0;
+        let selectedTribeId = null;
+        let hoveredTribeId = null;
+        let clock = new THREE.Clock();
+
+        // מיקומי מצלמה שמורים
+        const DEFAULT_CAM_POS = new THREE.Vector3(0, 0.35, 6.2);
+        const DEFAULT_TARGET = new THREE.Vector3(0, 0.1, 0);
+        const INSIDE_CAM_POS = new THREE.Vector3(0, 0.05, 1.55);
+
+        let cameraTransition = null;
+
+        // Raycaster לבחירת מקצועות הקובייה
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+        let pointerDownPos = { x: 0, y: 0 };
+
+        /**
+         * יצירת טקסטורת אבן ירושלמית פרוצדורלית לקירות, קשתות ועמודי בית הכנסת
+         */
+        function createJerusalemStoneTextures() {
+            const width = 1024;
+            const height = 1024;
+
+            const diffCanvas = document.createElement('canvas');
+            diffCanvas.width = width;
+            diffCanvas.height = height;
+            const dCtx = diffCanvas.getContext('2d');
+
+            const bumpCanvas = document.createElement('canvas');
+            bumpCanvas.width = width;
+            bumpCanvas.height = height;
+            const bCtx = bumpCanvas.getContext('2d');
+
+            // צבע מלט (פוגות) בין אבני הגזית
+            dCtx.fillStyle = '#9c8b73';
+            dCtx.fillRect(0, 0, width, height);
+
+            bCtx.fillStyle = '#222222';
+            bCtx.fillRect(0, 0, width, height);
+
+            const rows = 8;
+            const rowH = height / rows;
+            const stoneColors = [
+                '#dfd2bc', '#d6c6ac', '#e6dac6', '#cbb99d', '#d9cab2', '#e2d5bf'
+            ];
+
+            for (let r = 0; r < rows; r++) {
+                const y = r * rowH;
+                const cols = 4;
+                const colW = width / cols;
+                const offset = (r % 2) * (colW * 0.5);
+
+                for (let c = -1; c <= cols; c++) {
+                    const x = c * colW + offset;
+                    const gap = 5;
+                    const sx = x + gap;
+                    const sy = y + gap;
+                    const sw = colW - gap * 2;
+                    const sh = rowH - gap * 2;
+
+                    // בחירת גוון אבן טבעי
+                    const baseColor = stoneColors[(r * 7 + c * 3 + 10) % stoneColors.length];
+                    dCtx.fillStyle = baseColor;
+                    dCtx.fillRect(sx, sy, sw, sh);
+
+                    // מפת גובה לאבן
+                    bCtx.fillStyle = '#d8d8d8';
+                    bCtx.fillRect(sx + 3, sy + 3, sw - 6, sh - 6);
+
+                    // סיתות שוליים עדין לכל אבן (סגנון אבן ירושלמית מסותתת)
+                    dCtx.strokeStyle = 'rgba(255, 250, 240, 0.35)';
+                    dCtx.lineWidth = 3;
+                    dCtx.strokeRect(sx + 2, sy + 2, sw - 4, sh - 4);
+
+                    bCtx.strokeStyle = '#909090';
+                    bCtx.lineWidth = 4;
+                    bCtx.strokeRect(sx + 1, sy + 1, sw - 2, sh - 2);
+                }
+            }
+
+            // הוספת גרעיניות טבעית של אבן גיר
+            const imgData = dCtx.getImageData(0, 0, width, height);
+            const bumpData = bCtx.getImageData(0, 0, width, height);
+            for (let i = 0; i < imgData.data.length; i += 4) {
+                const grain = (Math.random() - 0.5) * 18;
+                imgData.data[i] = Math.min(255, Math.max(0, imgData.data[i] + grain));
+                imgData.data[i + 1] = Math.min(255, Math.max(0, imgData.data[i + 1] + grain));
+                imgData.data[i + 2] = Math.min(255, Math.max(0, imgData.data[i + 2] + grain));
+
+                const bGrain = (Math.random() - 0.5) * 30;
+                bumpData.data[i] = Math.min(255, Math.max(0, bumpData.data[i] + bGrain));
+                bumpData.data[i + 1] = bumpData.data[i];
+                bumpData.data[i + 2] = bumpData.data[i];
+            }
+            dCtx.putImageData(imgData, 0, 0);
+            bCtx.putImageData(bumpData, 0, 0);
+
+            const map = new THREE.CanvasTexture(diffCanvas);
+            map.wrapS = map.wrapT = THREE.RepeatWrapping;
+            map.repeat.set(3, 2);
+
+            const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+            bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+            bumpMap.repeat.set(3, 2);
+
+            return { map, bumpMap };
+        }
+
+        /**
+         * יצירת טקסטורת קטיפה עשירה לפרוכת ארון הקודש עם רקמת מגן דוד מוזהב ועיטורים
+         */
+        function createParochetTexture() {
+            const w = 1024;
+            const h = 1536;
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+
+            // רקע קטיפה בגוון בורדו-ארגמן עמוק ומלכותי המשתלב בהרמוניה עם גווני האבן והזהב
+            const bgGrad = ctx.createLinearGradient(0, 0, w, 0);
+            bgGrad.addColorStop(0, '#3d0c14');
+            bgGrad.addColorStop(0.2, '#5e1420');
+            bgGrad.addColorStop(0.5, '#6e1927');
+            bgGrad.addColorStop(0.8, '#5e1420');
+            bgGrad.addColorStop(1, '#3d0c14');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            // קפלי בד עדינים לאורך הפרוכת
+            for (let x = 0; x < w; x += 4) {
+                const fold = Math.sin((x / w) * Math.PI * 10) * 18;
+                ctx.fillStyle = fold > 0 ? `rgba(255, 220, 180, ${fold / 280})` : `rgba(0, 0, 0, ${-fold / 140})`;
+                ctx.fillRect(x, 0, 4, h);
+            }
+
+            // מסגרת רקמת זהב כפולה
+            ctx.strokeStyle = '#d4af37';
+            ctx.lineWidth = 22;
+            ctx.strokeRect(55, 65, w - 110, h - 150);
+
+            ctx.strokeStyle = '#f5d77f';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(82, 92, w - 164, h - 204);
+
+            // כתר תורה מסוגנן בחלק העליון של הפרוכת
+            const cx = w / 2;
+            const crownY = 260;
+            ctx.save();
+            ctx.fillStyle = '#e5be53';
+            ctx.strokeStyle = '#fff0b3';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(cx - 120, crownY + 50);
+            ctx.lineTo(cx - 140, crownY - 30);
+            ctx.lineTo(cx - 70, crownY + 10);
+            ctx.lineTo(cx, crownY - 65);
+            ctx.lineTo(cx + 70, crownY + 10);
+            ctx.lineTo(cx + 140, crownY - 30);
+            ctx.lineTo(cx + 120, crownY + 50);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+
+            // מגן דוד מרכזי גדול ובולט במרכז הפרוכת
+            const starY = h * 0.54;
+            const R = 250; // רדיוס מגן דוד
+
+            ctx.save();
+            // הילה רכה מאחורי מגן הדוד
+            const glow = ctx.createRadialGradient(cx, starY, 30, cx, starY, R * 1.35);
+            glow.addColorStop(0, 'rgba(255, 223, 128, 0.35)');
+            glow.addColorStop(1, 'rgba(255, 223, 128, 0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(cx, starY, R * 1.35, 0, Math.PI * 2);
+            ctx.fill();
+
+            // ציור שני המשולשים השזורים של מגן הדוד בעובי זהב מרשים
+            function drawTriangle(angleOffset) {
+                ctx.beginPath();
+                for (let i = 0; i < 3; i++) {
+                    const angle = angleOffset + (i * Math.PI * 2) / 3;
+                    const px = cx + Math.cos(angle) * R;
+                    const py = starY + Math.sin(angle) * R;
+                    if (i === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.closePath();
+            }
+
+            // שכבת צל לעומק תלת-ממדי של הרקמה
+            ctx.strokeStyle = 'rgba(30, 10, 5, 0.65)';
+            ctx.lineWidth = 34;
+            ctx.lineJoin = 'miter';
+            drawTriangle(-Math.PI / 2);
+            ctx.stroke();
+            drawTriangle(Math.PI / 2);
+            ctx.stroke();
+
+            // שכבת זהב ראשית
+            const goldGrad = ctx.createLinearGradient(cx - R, starY - R, cx + R, starY + R);
+            goldGrad.addColorStop(0, '#f9e08d');
+            goldGrad.addColorStop(0.5, '#d4af37');
+            goldGrad.addColorStop(1, '#aa7c11');
+
+            ctx.strokeStyle = goldGrad;
+            ctx.lineWidth = 24;
+            drawTriangle(-Math.PI / 2);
+            ctx.stroke();
+            drawTriangle(Math.PI / 2);
+            ctx.stroke();
+
+            // קו הדגשה פנימי בהיר לרקמת הזהב
+            ctx.strokeStyle = '#fff5cc';
+            ctx.lineWidth = 5;
+            drawTriangle(-Math.PI / 2);
+            ctx.stroke();
+            drawTriangle(Math.PI / 2);
+            ctx.stroke();
+            ctx.restore();
+
+            // פרנזים (גדילי זהב) בתחתית הפרוכת
+            for (let fx = 60; fx < w - 60; fx += 14) {
+                ctx.fillStyle = fx % 28 === 0 ? '#e5be53' : '#b88a28';
+                ctx.fillRect(fx, h - 80, 8, 75);
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.anisotropy = 8;
+            return tex;
+        }
+
+        /**
+         * יצירת טקסטורות מתכת מובלטות עבור כל מקצוע של הקובייה.
+         * פונקציה זו יוצרת:
+         * 1. מפת צבע (map) עם רקע ברונזה/פליז מוברש, מסגרת חרוטה ושם השבט בכתב בולט ומואר.
+         * 2. מפת תבליט (bumpMap) המרימה את אותיות שם השבט כלפי חוץ כמו יציקת מתכת אמיתית!
+         */
+        function createTribePlateTextures(tribeName, isHighlighted = false) {
+            const w = 1024;
+            const h = 256;
+
+            const diffCanvas = document.createElement('canvas');
+            diffCanvas.width = w;
+            diffCanvas.height = h;
+            const dCtx = diffCanvas.getContext('2d');
+
+            const bumpCanvas = document.createElement('canvas');
+            bumpCanvas.width = w;
+            bumpCanvas.height = h;
+            const bCtx = bumpCanvas.getContext('2d');
+
+            // רקע מתכת ברונזה/זהב עתיק מוברש
+            const metalGrad = dCtx.createLinearGradient(0, 0, 0, h);
+            if (isHighlighted) {
+                metalGrad.addColorStop(0, '#9e7432');
+                metalGrad.addColorStop(0.5, '#c79948');
+                metalGrad.addColorStop(1, '#8c6326');
+            } else {
+                metalGrad.addColorStop(0, '#5e4423');
+                metalGrad.addColorStop(0.25, '#826133');
+                metalGrad.addColorStop(0.5, '#96723e');
+                metalGrad.addColorStop(0.75, '#78592e');
+                metalGrad.addColorStop(1, '#523b1e');
+            }
+            dCtx.fillStyle = metalGrad;
+            dCtx.fillRect(0, 0, w, h);
+
+            // מפת גובה בסיסית
+            bCtx.fillStyle = '#404040';
+            bCtx.fillRect(0, 0, w, h);
+
+            // פסי הברשה עדינים לאורך המתכת
+            for (let y = 0; y < h; y += 2) {
+                dCtx.fillStyle = y % 4 === 0 ? 'rgba(255,245,220,0.04)' : 'rgba(20,12,5,0.06)';
+                dCtx.fillRect(0, y, w, 1);
+            }
+
+            // מסגרת מתכת מוגבהת ומסמרות בקצוות
+            dCtx.strokeStyle = '#e6c373';
+            dCtx.lineWidth = 10;
+            dCtx.strokeRect(18, 18, w - 36, h - 36);
+
+            bCtx.strokeStyle = '#c0c0c0';
+            bCtx.lineWidth = 12;
+            bCtx.strokeRect(18, 18, w - 36, h - 36);
+
+            // מסמרות דקורטיביות בפינות המקצוע
+            const rivets = [
+                [46, 46], [w - 46, 46], [46, h - 46], [w - 46, h - 46]
+            ];
+            rivets.forEach(([rx, ry]) => {
+                dCtx.beginPath();
+                dCtx.arc(rx, ry, 10, 0, Math.PI * 2);
+                dCtx.fillStyle = '#f5d78c';
+                dCtx.fill();
+
+                bCtx.beginPath();
+                bCtx.arc(rx, ry, 10, 0, Math.PI * 2);
+                bCtx.fillStyle = '#ffffff';
+                bCtx.fill();
+            });
+
+            // כתיבת שם השבט בעברית בכתב בולט, גדול וברור במרכז המקצוע
+            dCtx.save();
+            dCtx.direction = 'rtl';
+            dCtx.textAlign = 'center';
+            dCtx.textBaseline = 'middle';
+            const fontSize = tribeName.length >= 6 ? 132 : 148;
+            dCtx.font = `900 ${fontSize}px "Frank Ruhl Libre", serif`;
+
+            // צל עמוק ליצירת תחושת תבליט תלת-ממדי חד
+            dCtx.fillStyle = 'rgba(22, 13, 4, 0.92)';
+            dCtx.fillText(tribeName, w / 2 + 5, h / 2 + 8);
+
+            // קו מתאר כהה סביב האותיות לניגודיות מושלמת מכל זווית תאורה
+            dCtx.lineWidth = 10;
+            dCtx.strokeStyle = '#2b1b09';
+            dCtx.strokeText(tribeName, w / 2, h / 2 + 2);
+
+            // מילוי האותיות בזהב בהיר ומבריק
+            const textGrad = dCtx.createLinearGradient(0, h * 0.2, 0, h * 0.8);
+            textGrad.addColorStop(0, '#fff7d6');
+            textGrad.addColorStop(0.45, '#ffe082');
+            textGrad.addColorStop(1, '#d9a74a');
+            dCtx.fillStyle = textGrad;
+            dCtx.fillText(tribeName, w / 2, h / 2 + 2);
+            dCtx.restore();
+
+            // ציור האותיות בלבן בוהק במפת ה-Bump ליצירת הבלטה פיזית אמיתית בתלת-ממד
+            bCtx.save();
+            bCtx.direction = 'rtl';
+            bCtx.textAlign = 'center';
+            bCtx.textBaseline = 'middle';
+            bCtx.font = `900 ${fontSize}px "Frank Ruhl Libre", serif`;
+            bCtx.lineWidth = 8;
+            bCtx.strokeStyle = '#909090';
+            bCtx.strokeText(tribeName, w / 2, h / 2 + 2);
+            bCtx.fillStyle = '#ffffff';
+            bCtx.fillText(tribeName, w / 2, h / 2 + 2);
+            bCtx.restore();
+
+            const map = new THREE.CanvasTexture(diffCanvas);
+            map.anisotropy = 8;
+            const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+            bumpMap.anisotropy = 8;
+
+            return { map, bumpMap };
+        }
+
+        /**
+         * בניית סביבת בית הכנסת העתיק ברקע (קירות אבן, קשתות, עמודים וארון קודש עם פרוכת ומגן דוד)
+         */
+        function buildAncientSynagogue() {
+            const synagogueGroup = new THREE.Group();
+            const stoneTex = createJerusalemStoneTextures();
+
+            // חומר אבן ירושלמית חמה
+            const stoneMaterial = new THREE.MeshStandardMaterial({
+                map: stoneTex.map,
+                bumpMap: stoneTex.bumpMap,
+                bumpScale: 0.04,
+                roughness: 0.82,
+                metalness: 0.05,
+                color: 0xf2e6d3
+            });
+
+            // חומר אבן כהה יותר לעומק הקשתות והכותרות
+            const darkStoneMaterial = new THREE.MeshStandardMaterial({
+                map: stoneTex.map,
+                bumpMap: stoneTex.bumpMap,
+                bumpScale: 0.05,
+                roughness: 0.85,
+                metalness: 0.06,
+                color: 0xd4c1a5
+            });
+
+            // רצפת אבן עתיקה
+            const floorGeo = new THREE.PlaneGeometry(36, 36);
+            const floorMat = new THREE.MeshStandardMaterial({
+                map: stoneTex.map,
+                bumpMap: stoneTex.bumpMap,
+                bumpScale: 0.03,
+                roughness: 0.72,
+                metalness: 0.08,
+                color: 0xcab89c
+            });
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.y = -4.5;
+            floor.receiveShadow = true;
+            synagogueGroup.add(floor);
+
+            // קיר אחורי ראשי של בית הכנסת (מאחורי הקובייה)
+            const backZ = -8.5;
+            const backWall = new THREE.Mesh(new THREE.BoxGeometry(34, 18, 1), stoneMaterial);
+            backWall.position.set(0, 3.5, backZ - 0.5);
+            backWall.receiveShadow = true;
+            synagogueGroup.add(backWall);
+
+            // פונקציית עזר ליצירת קשת אבן עתיקה (חצי עיגול מאבני ראשה)
+            function createStoneArch(radius, thickness, depth, segments = 15) {
+                const archGroup = new THREE.Group();
+                const angleStep = Math.PI / segments;
+                for (let i = 0; i < segments; i++) {
+                    const angle = (i + 0.5) * angleStep;
+                    const isKeystone = i === Math.floor(segments / 2);
+                    const segLen = (Math.PI * radius) / segments * 1.04;
+                    const segThick = isKeystone ? thickness * 1.22 : thickness;
+                    const segDepth = isKeystone ? depth * 1.15 : depth;
+
+                    const blockGeo = new THREE.BoxGeometry(segThick, segLen, segDepth);
+                    const block = new THREE.Mesh(blockGeo, isKeystone ? darkStoneMaterial : stoneMaterial);
+                    block.position.set(
+                        Math.cos(angle) * radius,
+                        Math.sin(angle) * radius,
+                        0
+                    );
+                    block.rotation.z = angle;
+                    archGroup.add(block);
+                }
+                return archGroup;
+            }
+
+            // 3 קשתות מונומנטליות בקיר האחורי: קשת מרכזית גדולה מעל ארון הקודש ושתי קשתות צדדיות
+            const centerArch = createStoneArch(3.1, 0.58, 0.75, 17);
+            centerArch.position.set(0, 1.35, backZ + 0.25);
+            synagogueGroup.add(centerArch);
+
+            const leftArch = createStoneArch(2.35, 0.5, 0.65, 13);
+            leftArch.position.set(-6.4, 1.1, backZ + 0.2);
+            synagogueGroup.add(leftArch);
+
+            const rightArch = createStoneArch(2.35, 0.5, 0.65, 13);
+            rightArch.position.set(6.4, 1.1, backZ + 0.2);
+            synagogueGroup.add(rightArch);
+
+            // עמודי אבן עתיקים התומכים בקשתות
+            const pillarPositions = [-8.75, -4.05, -3.1, 3.1, 4.05, 8.75];
+            pillarPositions.forEach((px) => {
+                const isMain = Math.abs(px) < 3.5;
+                const pHeight = isMain ? 5.9 : 5.6;
+                const pRadius = isMain ? 0.42 : 0.35;
+
+                const colGroup = new THREE.Group();
+                // גוף העמוד
+                const shaft = new THREE.Mesh(
+                    new THREE.CylinderGeometry(pRadius * 0.92, pRadius, pHeight, 20),
+                    stoneMaterial
+                );
+                shaft.position.y = -4.5 + pHeight / 2;
+                colGroup.add(shaft);
+
+                // בסיס העמוד
+                const base = new THREE.Mesh(
+                    new THREE.BoxGeometry(pRadius * 2.5, 0.55, pRadius * 2.5),
+                    darkStoneMaterial
+                );
+                base.position.y = -4.22;
+                colGroup.add(base);
+
+                // כותרת העמוד
+                const capital = new THREE.Mesh(
+                    new THREE.BoxGeometry(pRadius * 2.6, 0.5, pRadius * 2.6),
+                    darkStoneMaterial
+                );
+                capital.position.y = -4.5 + pHeight + 0.15;
+                colGroup.add(capital);
+
+                colGroup.position.set(px, 0, backZ + 0.3);
+                synagogueGroup.add(colGroup);
+            });
+
+            // קירות צדדיים עם קשתות עומק ליצירת תחושת אולם בית כנסת שלם
+            [-11.5, 11.5].forEach((sideX) => {
+                const sideWall = new THREE.Mesh(new THREE.BoxGeometry(1, 18, 28), stoneMaterial);
+                sideWall.position.set(sideX, 3.5, -1);
+                synagogueGroup.add(sideWall);
+
+                [-4.5, 1.5].forEach((az) => {
+                    const sideArch = createStoneArch(2.4, 0.45, 0.5, 13);
+                    sideArch.rotation.y = Math.PI / 2;
+                    sideArch.position.set(sideX + (sideX < 0 ? 0.55 : -0.55), 1.2, az);
+                    synagogueGroup.add(sideArch);
+                });
+            });
+
+            // --- ארון הקודש (Holy Ark) במרכז הקשת הראשית ---
+            const arkGroup = new THREE.Group();
+            arkGroup.position.set(0, -4.5, backZ + 0.35);
+
+            // מדרגות אבן העולות אל ארון הקודש
+            for (let s = 0; s < 3; s++) {
+                const stepW = 5.4 - s * 0.45;
+                const stepD = 1.6 - s * 0.35;
+                const step = new THREE.Mesh(
+                    new THREE.BoxGeometry(stepW, 0.24, stepD),
+                    darkStoneMaterial
+                );
+                step.position.set(0, 0.12 + s * 0.24, 0.45 - s * 0.15);
+                arkGroup.add(step);
+            }
+
+            // מסגרת ארון הקודש מאבן מגולפת ועיטורי זהב
+            const arkFrameMat = new THREE.MeshStandardMaterial({
+                color: 0xc9b28e,
+                roughness: 0.65,
+                metalness: 0.15
+            });
+            const goldTrimMat = new THREE.MeshStandardMaterial({
+                color: 0xd4af37,
+                roughness: 0.3,
+                metalness: 0.85
+            });
+
+            // עמודי ארון הקודש מימין ומשמאל
+            [-1.95, 1.95].forEach((ax) => {
+                const arkPillar = new THREE.Mesh(new THREE.BoxGeometry(0.48, 4.7, 0.55), arkFrameMat);
+                arkPillar.position.set(ax, 0.72 + 2.35, 0.1);
+                arkGroup.add(arkPillar);
+
+                const goldStrip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 4.5, 0.58), goldTrimMat);
+                goldStrip.position.set(ax, 0.72 + 2.35, 0.1);
+                arkGroup.add(goldStrip);
+            });
+
+            // כותרת ארון הקודש ולוחות הברית בראשו
+            const arkCornice = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.45, 0.7), arkFrameMat);
+            arkCornice.position.set(0, 5.55, 0.15);
+            arkGroup.add(arkCornice);
+
+            // לוחות הברית מוזהבים מעל ארון הקודש
+            [-0.36, 0.36].forEach((tx) => {
+                const tablet = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.92, 0.16), goldTrimMat);
+                tablet.position.set(tx, 6.22, 0.22);
+                arkGroup.add(tablet);
+            });
+
+            // הפרוכת עם מגן הדוד במרכז ארון הקודש!
+            const parochetTex = createParochetTexture();
+            const parochetMat = new THREE.MeshStandardMaterial({
+                map: parochetTex,
+                roughness: 0.78,
+                metalness: 0.12
+            });
+            const parochetGeo = new THREE.PlaneGeometry(3.42, 4.65, 24, 1);
+            // יצירת גליות קלה בתלת-ממד לפרוכת
+            const posAttr = parochetGeo.attributes.position;
+            for (let i = 0; i < posAttr.count; i++) {
+                const vx = posAttr.getX(i);
+                const waveZ = Math.sin(vx * 4.5) * 0.045;
+                posAttr.setZ(i, waveZ);
+            }
+            parochetGeo.computeVertexNormals();
+
+            const parochetMesh = new THREE.Mesh(parochetGeo, parochetMat);
+            parochetMesh.position.set(0, 0.72 + 2.32, 0.25);
+            arkGroup.add(parochetMesh);
+
+            // נר תמיד תלוי מול ארון הקודש
+            const chain = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.015, 0.015, 1.8, 8),
+                goldTrimMat
+            );
+            chain.position.set(0, 7.1, 1.1);
+            arkGroup.add(chain);
+
+            const lampBody = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.18, 0.1, 0.32, 16),
+                goldTrimMat
+            );
+            lampBody.position.set(0, 6.15, 1.1);
+            arkGroup.add(lampBody);
+
+            const flameGlow = new THREE.Mesh(
+                new THREE.SphereGeometry(0.11, 16, 16),
+                new THREE.MeshBasicMaterial({ color: 0xffd56b })
+            );
+            flameGlow.position.set(0, 6.32, 1.1);
+            arkGroup.add(flameGlow);
+
+            // אור חם הבוקע מנר התמיד ומאיר את הפרוכת ומגן הדוד
+            arkLampLight = new THREE.PointLight(0xffcf70, 2.2, 12);
+            arkLampLight.position.set(0, 1.8, backZ + 2.1);
+            synagogueGroup.add(arkLampLight);
+
+            scene.add(synagogueGroup);
+        }
+
+        /**
+         * בניית הקובייה המתכתית החלולה בעלת 12 המקצועות.
+         * כל מקצוע מורכב מקורה מתכתית מרובעת שבה:
+         * - הפאה הפונה כלפי חוץ נושאת את שם השבט בכתב בולט.
+         * - הפאה הפונה כלפי פנים (לתוך חלל הקובייה) נושאת אף היא את שם השבט בכתב בולט וקריא!
+         * - גם הפאות הצדדיות נושאות את שם השבט או גימור מתכתי תואם, כך שמכל זווית ומבט
+         *   דרך חלל הקובייה ניתן לקרוא בבירור את כל 12 השבטים.
+         */
+        function buildHollowTribesCube() {
+            floatGroup = new THREE.Group();
+            cubeGroup = new THREE.Group();
+            floatGroup.add(cubeGroup);
+            scene.add(floatGroup);
+
+            const halfSize = 1.48;     // חצי אורך צלע הקובייה (קובייה בגודל ~3 יחידות)
+            const beamThickness = 0.34; // עובי כל מקצוע כדי שהכתב יהיה גדול, בולט וקריא מאוד
+            const beamLength = halfSize * 2 - beamThickness * 0.45;
+
+            // חומר מתכת ברונזה/פליז לפאות הצד ולמפרקי הפינות
+            const cornerMetalMat = new THREE.MeshStandardMaterial({
+                color: 0xb88b44,
+                metalness: 0.86,
+                roughness: 0.26
+            });
+
+            const sideMetalMat = new THREE.MeshStandardMaterial({
+                color: 0x8f6932,
+                metalness: 0.84,
+                roughness: 0.30
+            });
+
+            // בניית 8 פינות מתכת מעוטרות המחברות את 12 המקצועות
+            const signs = [-1, 1];
+            signs.forEach(sx => {
+                signs.forEach(sy => {
+                    signs.forEach(sz => {
+                        const cornerGroup = new THREE.Group();
+                        cornerGroup.position.set(sx * halfSize, sy * halfSize, sz * halfSize);
+
+                        // קוביית פינה מעוגלת קלות
+                        const core = new THREE.Mesh(
+                            new THREE.BoxGeometry(beamThickness * 1.12, beamThickness * 1.12, beamThickness * 1.12),
+                            cornerMetalMat
+                        );
+                        cornerGroup.add(core);
+
+                        // כפתור כיפה מוזהב בפינה החיצונית
+                        const stud = new THREE.Mesh(
+                            new THREE.SphereGeometry(beamThickness * 0.42, 16, 16),
+                            cornerMetalMat
+                        );
+                        stud.position.set(sx * beamThickness * 0.38, sy * beamThickness * 0.38, sz * beamThickness * 0.38);
+                        cornerGroup.add(stud);
+
+                        cubeGroup.add(cornerGroup);
+                    });
+                });
+            });
+
+            // בניית 12 המקצועות (Edges) של הקובייה
+            TWELVE_TRIBES.forEach((tribe) => {
+                const startVec = new THREE.Vector3(...tribe.start).multiplyScalar(halfSize);
+                const endVec = new THREE.Vector3(...tribe.end).multiplyScalar(halfSize);
+                const midPoint = new THREE.Vector3().addVectors(startVec, endVec).multiplyScalar(0.5);
+
+                // יצירת טקסטורת תבליט המתכת עם שם השבט
+                const texPair = createTribePlateTextures(tribe.name, false);
+                const highlightTexPair = createTribePlateTextures(tribe.name, true);
+
+                // חומר עבור הפאות הנושאות את שם השבט (חיצונית ופנימית)
+                const inscribedMat = new THREE.MeshStandardMaterial({
+                    map: texPair.map,
+                    bumpMap: texPair.bumpMap,
+                    bumpScale: 0.035,
+                    metalness: 0.78,
+                    roughness: 0.28
+                });
+
+                // עבור BoxGeometry(length, thickness, thickness):
+                // ציר X המקומי הוא לאורך המקצוע (beamLength).
+                // הפאות +Y, -Y, +Z, -Z הן 4 הדפנות הארוכות של המקצוע!
+                // נשים את לוחית שם השבט על כל 4 הדפנות הארוכות (+Y, -Y, +Z, -Z),
+                // כך שגם הפאה החיצונית וגם הפאה הפנימית (וגם הצדדים) מציגות את השם בכתב בולט!
+                // כדי שסדר האותיות בעברית ייראה ישר ולא הפוך מכל צד, ניצור טקסטורה מותאמת לכל כיוון.
+
+                const texNormal = texPair.map;
+                const bumpNormal = texPair.bumpMap;
+
+                // טקסטורה מסובבת ב-180 מעלות עבור הפאות ההפוכות כדי שהטקסט לעולם לא יופיע הפוך על הראש
+                const texFlipped = texNormal.clone();
+                texFlipped.center.set(0.5, 0.5);
+                texFlipped.rotation = Math.PI;
+                texFlipped.needsUpdate = true;
+
+                const bumpFlipped = bumpNormal.clone();
+                bumpFlipped.center.set(0.5, 0.5);
+                bumpFlipped.rotation = Math.PI;
+                bumpFlipped.needsUpdate = true;
+
+                const matNormal = new THREE.MeshStandardMaterial({
+                    map: texNormal,
+                    bumpMap: bumpNormal,
+                    bumpScale: 0.038,
+                    metalness: 0.76,
+                    roughness: 0.27
+                });
+
+                const matFlipped = new THREE.MeshStandardMaterial({
+                    map: texFlipped,
+                    bumpMap: bumpFlipped,
+                    bumpScale: 0.038,
+                    metalness: 0.76,
+                    roughness: 0.27
+                });
+
+                // סדר הפאות ב-Three.js BoxGeometry:
+                // 0: +X (קצה), 1: -X (קצה), 2: +Y (דופן), 3: -Y (דופן), 4: +Z (דופן), 5: -Z (דופן)
+                const materials = [
+                    sideMetalMat, // +X
+                    sideMetalMat, // -X
+                    matNormal,    // +Y (פאה עליונה/פנימית או חיצונית)
+                    matNormal,    // -Y (פאה תחתונה/פנימית או חיצונית)
+                    matNormal,    // +Z (פאה קדמית/פנימית או חיצונית)
+                    matNormal     // -Z (פאה אחורית/פנימית או חיצונית)
+                ];
+
+                const edgeGeo = new THREE.BoxGeometry(beamLength, beamThickness, beamThickness);
+                const edgeMesh = new THREE.Mesh(edgeGeo, materials);
+                edgeMesh.position.copy(midPoint);
+
+                // כיוון המקצוע לאורך הווקטור מ-start ל-end
+                const dir = new THREE.Vector3().subVectors(endVec, startVec).normalize();
+                const quaternion = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir);
+                edgeMesh.quaternion.copy(quaternion);
+
+                // שמירת מטא-דאטה לאינטראקציה והדגשה
+                edgeMesh.userData = {
+                    tribeId: tribe.id,
+                    tribeName: tribe.name,
+                    defaultMaterials: materials,
+                    highlightTex: highlightTexPair,
+                    normalTex: texPair,
+                    midPoint: midPoint.clone()
+                };
+
+                cubeGroup.add(edgeMesh);
+                edgeMeshes.push(edgeMesh);
+            });
+
+            // הטיית פתיחה אסתטית קלה כך שכבר ברגע הטעינה רואים 3 פאות של הקובייה ואת חלל הפנים שלה
+            cubeGroup.rotation.set(0.32, 0.55, 0.12);
+        }
+
+        /**
+         * יצירת חלקיקי אבק זהובים עדינים המרחפים באור בית הכנסת
+         */
+        function createAtmosphericDust() {
+            const count = 160;
+            const positions = new Float32Array(count * 3);
+            for (let i = 0; i < count; i++) {
+                positions[i * 3] = (Math.random() - 0.5) * 14;
+                positions[i * 3 + 1] = (Math.random() - 0.5) * 9;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 12 - 2;
+            }
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+            const mat = new THREE.PointsMaterial({
+                color: 0xffe8b3,
+                size: 0.045,
+                transparent: true,
+                opacity: 0.55
+            });
+            dustParticles = new THREE.Points(geo, mat);
+            scene.add(dustParticles);
+        }
+
+        /**
+         * אתחול הסצנה, התאורה, המצלמה והבקרים
+         */
+        function init() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            // רקע וערפל עומק בגווני אבן חמה
+            scene.background = new THREE.Color(0xd6c7b0);
+            scene.fog = new THREE.FogExp2(0xd6c7b0, 0.036);
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.copy(DEFAULT_CAM_POS);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.12;
+            container.appendChild(renderer.domElement);
+
+            // בקרי סיבוב חופשי 360 מעלות בעכבר ובמגע
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.rotateSpeed = 0.85;
+            controls.zoomSpeed = 0.9;
+            controls.minDistance = 0.4; // מאפשר להיכנס ממש לתוך הקובייה החלולה!
+            controls.maxDistance = 11.5;
+            controls.maxPolarAngle = Math.PI * 0.88;
+            controls.target.copy(DEFAULT_TARGET);
+
+            // מערך תאורה חם המדגיש את המתכת המוברשת ואת אבני בית הכנסת
+            const ambientLight = new THREE.HemisphereLight(0xfff5e4, 0x8f7a5e, 1.05);
+            scene.add(ambientLight);
+
+            // אור ראשי אלכסוני המייצר ברק מתכתי על הקובייה וצללים רכים על האבנים
+            keyLight = new THREE.DirectionalLight(0xfff0d4, 1.55);
+            keyLight.position.set(4.5, 7.5, 6.5);
+            scene.add(keyLight);
+
+            // אור מילוי צדדי להארת הפאות הפנימיות של הקובייה החלולה
+            const innerFillLight = new THREE.PointLight(0xffdf9e, 1.4, 9);
+            innerFillLight.position.set(0, 0.4, 0.2);
+            scene.add(innerFillLight);
+
+            // אור אחורי עדין להפרדת הקובייה מרקע בית הכנסת
+            const rimLight = new THREE.DirectionalLight(0xffe4b5, 0.85);
+            rimLight.position.set(-5, 3, -4);
+            scene.add(rimLight);
+
+            // בניית המרכיבים
+            buildAncientSynagogue();
+            buildHollowTribesCube();
+            createAtmosphericDust();
+            setupUI();
+
+            // האזנה לשינוי גודל מסך ולחיצות
+            window.addEventListener('resize', onWindowResize);
+            renderer.domElement.addEventListener('pointermove', onPointerMove);
+            renderer.domElement.addEventListener('pointerdown', onPointerDown);
+            renderer.domElement.addEventListener('pointerup', onPointerUp);
+
+            // הסתרת מסך הטעינה והתחלת האנימציה
+            setTimeout(() => {
+                const loader = document.getElementById('loader');
+                if (loader) {
+                    loader.style.opacity = '0';
+                    setTimeout(() => loader.remove(), 500);
+                }
+            }, 300);
+
+            animate();
+        }
+
+        /**
+         * הדגשת מקצוע של שבט נבחר
+         */
+        function highlightTribe(tribeId) {
+            selectedTribeId = tribeId;
+
+            edgeMeshes.forEach((mesh) => {
+                const isTarget = mesh.userData.tribeId === tribeId;
+                const texSource = isTarget ? mesh.userData.highlightTex : mesh.userData.normalTex;
+
+                // עדכון הטקסטורה והזוהר של המקצוע הנבחר
+                for (let i = 2; i <= 5; i++) {
+                    const mat = mesh.material[i];
+                    if (mat && mat.map) {
+                        mat.map = texSource.map;
+                        mat.emissive = new THREE.Color(isTarget ? 0x6e4711 : 0x000000);
+                        mat.emissiveIntensity = isTarget ? 0.55 : 0;
+                        mat.needsUpdate = true;
+                    }
+                }
+            });
+
+            // עדכון תגית השבט בראש המסך
+            const labelEl = document.getElementById('active-tribe-name');
+            if (tribeId !== null && TWELVE_TRIBES[tribeId]) {
+                labelEl.textContent = `שבט ${TWELVE_TRIBES[tribeId].name}`;
+            } else {
+                labelEl.textContent = 'כל י״ב השבטים';
+            }
+
+            // עדכון סימון הכפתור ברשימה הצדדית
+            document.querySelectorAll('.tribe-chip').forEach((btn) => {
+                const id = Number(btn.dataset.id);
+                if (id === tribeId) {
+                    btn.classList.add('stone-btn-active');
+                } else {
+                    btn.classList.remove('stone-btn-active');
+                }
+            });
+        }
+
+        /**
+         * בניית ממשק המשתמש והחיבור לכפתור הסיבוב הדינאמי
+         */
+        function setupUI() {
+            const btnRotate = document.getElementById('btn-dynamic-rotate');
+            const labelRotate = document.getElementById('label-dynamic-rotate');
+            const iconRotate = document.getElementById('icon-rotate');
+            const speedSlider = document.getElementById('speed-slider');
+            const btnInside = document.getElementById('btn-inside-view');
+            const btnReset = document.getElementById('btn-reset-view');
+            const tribesList = document.getElementById('tribes-list');
+
+            // כפתור סיבוב דינאמי 360 מעלות
+            btnRotate.addEventListener('click', () => {
+                isDynamicRotating = !isDynamicRotating;
+                if (isDynamicRotating) {
+                    btnRotate.classList.add('stone-btn-active');
+                    labelRotate.textContent = 'סיבוב דינאמי: פעיל';
+                    iconRotate.classList.add('animate-spin');
+                } else {
+                    btnRotate.classList.remove('stone-btn-active');
+                    labelRotate.textContent = 'סיבוב דינאמי: מושהה';
+                    iconRotate.classList.remove('animate-spin');
+                }
+            });
+            // הפעלת אנימציית אייקון בהתחלה
+            iconRotate.classList.add('animate-spin');
+            iconRotate.style.animationDuration = '6s';
+
+            // שינוי מהירות הסיבוב
+            speedSlider.addEventListener('input', (e) => {
+                rotationSpeed = parseFloat(e.target.value);
+            });
+
+            // מבט פנימי לתוך חלל הקובייה
+            btnInside.addEventListener('click', () => {
+                cameraTransition = {
+                    targetPos: INSIDE_CAM_POS.clone(),
+                    targetLook: new THREE.Vector3(0, 0, -1.2),
+                    progress: 0
+                };
+            });
+
+            // איפוס מבט ראשי מול ארון הקודש
+            btnReset.addEventListener('click', () => {
+                highlightTribe(null);
+                cameraTransition = {
+                    targetPos: DEFAULT_CAM_POS.clone(),
+                    targetLook: DEFAULT_TARGET.clone(),
+                    progress: 0
+                };
+            });
+
+            // יצירת כפתורי 12 השבטים בחלונית הצדדית
+            TWELVE_TRIBES.forEach((tribe) => {
+                const btn = document.createElement('button');
+                btn.className = 'tribe-chip stone-btn py-1 px-2 rounded-lg font-biblical text-sm font-bold cursor-pointer';
+                btn.textContent = tribe.name;
+                btn.dataset.id = tribe.id;
+                btn.addEventListener('click', () => {
+                    if (selectedTribeId === tribe.id) {
+                        highlightTribe(null);
+                    } else {
+                        highlightTribe(tribe.id);
+                    }
+                });
+                tribesList.appendChild(btn);
+            });
+        }
+
+        /**
+         * זיהוי ריחוף ולחיצה על מקצועות הקובייה
+         */
+        function updateRaycaster(clientX, clientY) {
+            pointer.x = (clientX / window.innerWidth) * 2 - 1;
+            pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(pointer, camera);
+            return raycaster.intersectObjects(edgeMeshes, false);
+        }
+
+        function onPointerMove(e) {
+            const intersects = updateRaycaster(e.clientX, e.clientY);
+            const container = document.getElementById('canvas-container');
+            if (intersects.length > 0) {
+                container.style.cursor = 'pointer';
+                const hitId = intersects[0].object.userData.tribeId;
+                if (hoveredTribeId !== hitId) {
+                    hoveredTribeId = hitId;
+                    if (selectedTribeId === null) {
+                        document.getElementById('active-tribe-name').textContent =
+                            `שבט ${TWELVE_TRIBES[hitId].name}`;
+                    }
+                }
+            } else {
+                container.style.cursor = 'grab';
+                if (hoveredTribeId !== null) {
+                    hoveredTribeId = null;
+                    if (selectedTribeId === null) {
+                        document.getElementById('active-tribe-name').textContent = 'כל י״ב השבטים';
+                    }
+                }
+            }
+        }
+
+        function onPointerDown(e) {
+            pointerDownPos = { x: e.clientX, y: e.clientY };
+            cameraTransition = null; // ביטול מעבר מצלמה אוטומטי אם המשתמש מתחיל לגרור ידנית
+        }
+
+        function onPointerUp(e) {
+            const dx = e.clientX - pointerDownPos.x;
+            const dy = e.clientY - pointerDownPos.y;
+            // אם זו הייתה לחיצה קצרה (ולא גרירה לסיבוב), בחר את המקצוע
+            if (Math.hypot(dx, dy) < 6) {
+                const intersects = updateRaycaster(e.clientX, e.clientY);
+                if (intersects.length > 0) {
+                    const clickedId = intersects[0].object.userData.tribeId;
+                    highlightTribe(selectedTribeId === clickedId ? null : clickedId);
+                }
+            }
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        /**
+         * לולאת האנימציה הראשית (ריחוף באוויר, סיבוב דינאמי 360 מעלות, הבהוב נר תמיד)
+         */
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = clock.getDelta();
+            const elapsed = clock.getElapsedTime();
+
+            // 1. ריחוף עדין באוויר של הקובייה המתכתית החלולה
+            if (floatGroup) {
+                floatGroup.position.y = 0.18 + Math.sin(elapsed * 1.45) * 0.14;
+            }
+
+            // 2. סיבוב דינאמי 360 מעלות רב-צירי חלק כאשר הכפתור פעיל
+            if (isDynamicRotating && cubeGroup) {
+                cubeGroup.rotation.y += delta * 0.55 * rotationSpeed;
+                cubeGroup.rotation.x += delta * 0.24 * rotationSpeed;
+                cubeGroup.rotation.z = Math.sin(elapsed * 0.5) * 0.14;
+            }
+
+            // 3. אנימציית מעבר מצלמה חלקה (למבט פנימי או איפוס)
+            if (cameraTransition) {
+                cameraTransition.progress = Math.min(1, cameraTransition.progress + delta * 1.8);
+                const ease = 1 - Math.pow(1 - cameraTransition.progress, 3);
+                camera.position.lerp(cameraTransition.targetPos, ease * 0.18);
+                controls.target.lerp(cameraTransition.targetLook, ease * 0.18);
+                if (cameraTransition.progress >= 1 && camera.position.distanceTo(cameraTransition.targetPos) < 0.03) {
+                    cameraTransition = null;
+                }
+            }
+
+            // 4. תנועת חלקיקי אבק באור ונצנוץ עדין של נר התמיד מול ארון הקודש
+            if (dustParticles) {
+                dustParticles.rotation.y = elapsed * 0.025;
+                dustParticles.position.y = Math.sin(elapsed * 0.4) * 0.15;
+            }
+            if (arkLampLight) {
+                arkLampLight.intensity = 2.1 + Math.sin(elapsed * 7.5) * 0.18;
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // הפעלה לאחר טעינת החלון
+        window.onload = init;
+    </script>
+</body>
+</html>
