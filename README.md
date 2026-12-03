@@ -14,8 +14,6 @@ Each catalog sits in its own folder under [`pages/`](pages/). Folder names start
 
 The lighting styles every AI video creator should know: 34 core styles plus 12 more found in research. Each one is shown on the same source image so they are easy to compare. Examples include high-key, Rembrandt, chiaroscuro, golden hour, neon, volumetric and teal-and-orange.
 
-[![Lighting Styles Catalog screenshot](<pages/26-12-03 Lighting Styles Catalog/screenshot.jpg>)](https://opentechil.github.io/AIArt-catalogs/pages/26-12-03%20Lighting%20Styles%20Catalog/catalog.he.lite.v2.html)
-
 | Version | Live page | Source | Notes |
 |---|---|---|---|
 | Full | [Open](https://opentechil.github.io/AIArt-catalogs/pages/26-12-03%20Lighting%20Styles%20Catalog/catalog.he.v2.html) | [catalog.he.v2.html](<pages/26-12-03 Lighting Styles Catalog/catalog.he.v2.html>) | Complete edition (~10 MB) |
@@ -28,8 +26,6 @@ Example images: [`images/web-signed/`](<pages/26-12-03 Lighting Styles Catalog/i
 **קוביית 12 השבטים - בית הכנסת העתיק (Hebrew, interactive 3D)**
 
 A hollow metal 3D cube that floats in the air, with the name of one of the 12 tribes on each of its 12 edges. It has a rotate button and can be turned a full 360 degrees. The background is an ancient synagogue with arches and an ark covered by a curtain marked with a Star of David. Built with Three.js; the page loads its libraries and fonts from a CDN, so it needs an internet connection.
-
-[![12 Tribes Cube screenshot](<pages/26-12-04 Cube/screenshot.jpg>)](https://opentechil.github.io/AIArt-catalogs/pages/26-12-04%20Cube/12.html)
 
 | Version | Live page | Source |
 |---|---|---|
