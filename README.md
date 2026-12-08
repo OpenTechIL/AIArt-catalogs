@@ -4,9 +4,26 @@ Insights, examples, catalogs and notes for making art with AI: image and video g
 
 **Live site:** <https://opentechil.github.io/AIArt-catalogs/>. Every page below is published there through GitHub Pages, so you can open it in the browser without downloading anything.
 
+**Community:** join the AI ART community at <https://linktr.ee/AIArt.il>.
+
 Each catalog sits in its own folder under [`pages/`](pages/). Folder names start with the date (`YY-MM-DD`).
 
 ## Catalogs
+
+### Art Styles Catalog (2026-10-15)
+
+**קטלוג סגנונות אמנות (121 Art Styles, v1, Hebrew)**
+
+121 painting and design styles in six families, from Ancient Egypt to pixel art. Every portrait comes from **one original photo**: the same selfie, turned into each style with image-to-image. Each style has how to recognise it, a little history, a "did you know" and the full prompt that made its image, with a copy button and a "compare with the original photo" view.
+
+The web catalog includes all 121 styles. The same material was also made into a printed book for children aged 9–13, in five volumes. Only volume 1 is included here, as a PDF, so readers can see the teaching edition and the children's activities, which are also adapted for the Haredi community.
+
+| Version | Live page | Source | Notes |
+|---|---|---|---|
+| Web catalog | [Open](https://opentechil.github.io/AIArt-catalogs/pages/26-10-15%20Art%20Styles%20Catalog/catalog.he.v1.html) | [catalog.he.v1.html](<pages/26-10-15 Art Styles Catalog/catalog.he.v1.html>) | All 121 styles with prompts (~0.7 MB + images) |
+| Printed book, volume 1 (PDF) | [Open](https://opentechil.github.io/AIArt-catalogs/pages/26-10-15%20Art%20Styles%20Catalog/catalog.he.vol1.pdf) | [catalog.he.vol1.pdf](<pages/26-10-15 Art Styles Catalog/catalog.he.vol1.pdf>) | Classical family, styles 1–22, 68 A4 pages (~6 MB), signed |
+
+Example images: [`images/web-signed/`](<pages/26-10-15 Art Styles Catalog/images/web-signed/>) · Prompts: [`prompts/`](<pages/26-10-15 Art Styles Catalog/prompts/>)
 
 ### Lighting Styles Catalog (2026-12-03)
 

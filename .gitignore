@@ -1,1 +1,16 @@
 .DS_Store
+
+# agentry local dependency store (downloaded; do not commit)
+.agentry/
+
+# signing keys (sign-artifacts): never commit a private key
+keys/
+*.key
+*.pem
+*private*key*
+*.priv
+id_ed25519*
+.sign-artifacts/
+
+# unsigned originals, working copies and build scripts of each catalog
+pages/*/source/
